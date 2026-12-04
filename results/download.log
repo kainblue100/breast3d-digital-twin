@@ -1,0 +1,36 @@
+=== download started Fri Dec  4 03:40:02 PM CST 2026 ===
+GET  https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM7780nnn/GSM7780153/suppl/GSM7780153_Xenium_FFPE_Human_Breast_Cancer_Rep1_outs.zip
+OK   /mnt/storage/bzhang/breast3d/data/xenium/rep1/outs.zip (9.2G)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM7780nnn/GSM7780153/suppl/GSM7780153_Post-Xenium_HE_Rep1.ome.tif.gz
+OK   /mnt/storage/bzhang/breast3d/data/xenium/rep1/he.ome.tif.gz (1.4G)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM7780nnn/GSM7780153/suppl/GSM7780153_Post-Xenium_IF_Rep1.ome.tif.gz
+OK   /mnt/storage/bzhang/breast3d/data/xenium/rep1/if.ome.tif.gz (389M)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM7780nnn/GSM7780153/suppl/GSM7780153_Post-Xenium_HE_Rep1_homography.csv.gz
+OK   /mnt/storage/bzhang/breast3d/data/xenium/rep1/he_homography.csv.gz (4.0K)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM7780nnn/GSM7780153/suppl/GSM7780153_Xenium_R1_Fig1-5_supervised.csv.gz
+OK   /mnt/storage/bzhang/breast3d/data/xenium/rep1/supervised.csv.gz (516K)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM7780nnn/GSM7780154/suppl/GSM7780154_Xenium_FFPE_Human_Breast_Cancer_Rep2_outs.zip
+OK   /mnt/storage/bzhang/breast3d/data/xenium/rep2/outs.zip (8.0G)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM7780nnn/GSM7780154/suppl/GSM7780154_Post-Xenium_HE_Rep2.ome.tif.gz
+OK   /mnt/storage/bzhang/breast3d/data/xenium/rep2/he.ome.tif.gz (1.2G)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM7780nnn/GSM7780154/suppl/GSM7780154_Post-Xenium_HE_Rep2_homography.csv.gz
+OK   /mnt/storage/bzhang/breast3d/data/xenium/rep2/he_homography.csv.gz (4.0K)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM7780nnn/GSM7780154/suppl/GSM7780154_Xenium_R2_Fig1-5_supervised.csv.gz
+OK   /mnt/storage/bzhang/breast3d/data/xenium/rep2/supervised.csv.gz (364K)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/series/GSE243nnn/GSE243275/suppl/GSE243275_RAW.tar
+OK   /mnt/storage/bzhang/breast3d/data/visium_cytassist/GSE243275_RAW.tar (2.7G)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/series/GSE243nnn/GSE243275/suppl/GSE243275_Barcode_Cell_Type_Matrices.xlsx
+OK   /mnt/storage/bzhang/breast3d/data/visium_cytassist/Barcode_Cell_Type_Matrices.xlsx (9.0M)
+GET  https://zenodo.org/api/records/4739739/files/spatial.tar.gz/content
+OK   /mnt/storage/bzhang/breast3d/data/wu2021/spatial.tar.gz (52M)
+GET  https://zenodo.org/api/records/4739739/files/filtered_count_matrices.tar.gz/content
+OK   /mnt/storage/bzhang/breast3d/data/wu2021/filtered_count_matrices.tar.gz (149M)
+GET  https://zenodo.org/api/records/4739739/files/raw_count_matrices.tar.gz/content
+OK   /mnt/storage/bzhang/breast3d/data/wu2021/raw_count_matrices.tar.gz (242M)
+GET  https://zenodo.org/api/records/4739739/files/metadata.tar.gz/content
+OK   /mnt/storage/bzhang/breast3d/data/wu2021/metadata.tar.gz (216K)
+GET  https://ftp.ncbi.nlm.nih.gov/geo/series/GSE190nnn/GSE190811/suppl/GSE190811_RAW.tar
+OK   /mnt/storage/bzhang/breast3d/data/liu2022/GSE190811_RAW.tar (471M)
+=== ALL_DOWNLOADS_DONE Fri Dec  4 04:55:57 PM CST 2026 ===
+/dev/sda1        19T   18T   22G 100% /mnt/storage
+REP1_OUTS_UNPACKED
