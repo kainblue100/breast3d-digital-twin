@@ -45,7 +45,7 @@
 <div id="hdr">
   <b>虚拟乳腺癌组织 · 3D 重建</b><br>
   <span id="ninfo"></span><br>
-  <a href="?case=xenium">Xenium 细胞级</a> · <a href="?case=p29">P29 Visium spot 级</a><br>
+  <a href="?case=xenium">Xenium 细胞级</a> · <a href="?case=p29">P29 Visium</a> · <a href="?case=ht206">HT206B1 连续</a> · <a href="?case=ht397">HT397B1 连续</a><br>
   <a href="https://github.com/kainblue100/breast3d-digital-twin">GitHub 仓库</a>
 </div>
 <div id="info">拖动旋转 · 滚轮缩放 · 右键平移</div>
@@ -60,12 +60,21 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const CASE = new URLSearchParams(location.search).get('case') || 'xenium';
-const IS_P29 = CASE === 'p29';
 const LOCAL = location.pathname.endsWith('breast.html');
-const DATA = LOCAL ? (IS_P29 ? './p29/' : './breast/') : (IS_P29 ? './data/p29/' : './data/');
-const META_FILE = IS_P29 ? 'spots3d' : 'cells3d';
-const TEX1 = IS_P29 ? 'p29_rep1.jpg' : 'he_rep1.jpg';
-const TEX2 = IS_P29 ? 'p29_rep2.jpg' : 'he_rep2.jpg';
+const CASE_CFG = {
+  xenium: { l: './breast/', r: './data/',      meta: 'cells3d', tex: ['he_rep1.jpg', 'he_rep2.jpg'], spot: false },
+  p29:    { l: './p29/',    r: './data/p29/', meta: 'spots3d', tex: ['p29_rep1.jpg', 'p29_rep2.jpg'], spot: true },
+  ht206:  { l: './ht206/',  r: './data/ht206/', meta: 'spots3d', tex: null, spot: true },
+  ht397:  { l: './ht397/',  r: './data/ht397/', meta: 'spots3d', tex: null, spot: true },
+};
+const CFG = CASE_CFG[CASE] || CASE_CFG.xenium;
+const IS_P29 = CASE === 'p29';
+const IS_SERIAL = CASE === 'ht206' || CASE === 'ht397';
+const IS_SPOT = CFG.spot;
+const DATA = LOCAL ? CFG.l : CFG.r;
+const META_FILE = CFG.meta;
+const TEX1 = CFG.tex ? CFG.tex[0] : null;
+const TEX2 = CFG.tex ? CFG.tex[1] : null;
 // p29 meta 无配色表时用 tab20 风格兜底
 const PALETTE = ['#3b82f6', '#7e22ce', '#dc2626', '#16a34a', '#f59e0b', '#06b6d4', '#e879f9',
   '#84cc16', '#fb7185', '#a855f7', '#0e7490', '#f97316', '#4ade80', '#fbbf24', '#60a5fa',
@@ -95,10 +104,14 @@ const root = new THREE.Group();
 scene.add(root);
 
 // ── 载入 meta + 细胞 ──
-const meta = await (await fetch(DATA + META_FILE + '.json')).json();
+const V = 'serial3';  // 部署版本号：更新数据时递增以击穿缓存
+const meta = await (await fetch(`${DATA}${META_FILE}.json?v=${V}`)).json();
 const W = meta.slide_w, H = meta.slide_h, ZSTEP = meta.z_step_px;
+// 多层连续切片：每层一个 z 位置；老病例为两层（0 与 ZSTEP）
+const SLICES = meta.slices || [{ tex: TEX1, zpx: 0 }, { tex: TEX2, zpx: ZSTEP }];
+const ZMAX = Math.max(...SLICES.map(s => s.zpx), 1);
 prog.textContent = '下载数据…';
-const resp = await fetch(DATA + META_FILE + '.bin.gz');
+const resp = await fetch(`${DATA}${META_FILE}.bin.gz?v=${V}`);
 // 有的服务器（vite/Pages）会对 .gz 自动 Content-Encoding: gzip，浏览器已解压；
 // 没有该头时自己用 DecompressionStream 解压
 const raw = (resp.headers.get('Content-Encoding') || '').includes('gzip')
@@ -108,15 +121,20 @@ const cbuf = new Float32Array(raw);
 const N = meta.n_cells || meta.n_spots, ST = 6;
 const colorOf = (name, ti) => (meta.colors && meta.colors[name]) || PALETTE[ti % PALETTE.length];
 prog.textContent = '构建实例…';
-document.getElementById('ninfo').textContent =
-  `${N.toLocaleString()} ${IS_P29 ? 'spots' : '细胞'} · ${meta.types.length} 类 · 层距 ${meta.z_um_assumed || 5} µm${IS_P29 ? ' · P29 Visium' : ''}`;
+document.getElementById('ninfo').textContent = meta.title ||
+  `${N.toLocaleString()} ${IS_SPOT ? 'spots' : '细胞'} · ${meta.types.length} 类 · 层距 ${meta.z_um_assumed || 5} µm${IS_P29 ? ' · P29 Visium' : ''}`;
 
-let zStretch = 120;
-const zOf = zpx => (zpx / W) * zStretch;
+let zStretch = IS_SERIAL ? 30 : 120;
+// 连续切片：z 拉伸按「总厚度占画面比例」归一化（30 → 厚度 = 0.3 × 宽）
+if (IS_SERIAL) { document.getElementById('zs').value = 30; document.getElementById('zsv').textContent = 30; }
+const zOf = IS_SERIAL ? (zpx => (zpx / ZMAX) * zStretch / 100) : (zpx => (zpx / W) * zStretch);
 
-// 类型分组
+// 类型分组 + 数据坐标中心化（减质心，保证绕内容中心旋转）
 const byType = meta.types.map(() => []);
 for (let i = 0; i < N; i++) byType[cbuf[i * ST + 5] | 0].push(i);
+let CX = 0, CY = 0;
+for (let i = 0; i < N; i++) { CX += cbuf[i * ST]; CY += cbuf[i * ST + 1]; }
+CX = CX / N / W - 0.5; CY = CY / N / W - (H / W) / 2;
 
 const cellGroup = new THREE.Group();
 root.add(cellGroup);
@@ -137,8 +155,8 @@ meta.types.forEach((name, ti) => {
   const rec = { nuc, cyt, ti, name,
     pos: new Float32Array(idx.length * 3), r: new Float32Array(idx.length), R: new Float32Array(idx.length) };
   idx.forEach((ci, k) => {
-    rec.pos[k * 3]     = cbuf[ci * ST]     / W - 0.5;
-    rec.pos[k * 3 + 1] = cbuf[ci * ST + 1] / W - (H / W) / 2;
+    rec.pos[k * 3]     = cbuf[ci * ST]     / W - 0.5 - CX;
+    rec.pos[k * 3 + 1] = cbuf[ci * ST + 1] / W - (H / W) / 2 - CY;
     rec.pos[k * 3 + 2] = cbuf[ci * ST + 2]; // 原始 z（px），布局时经 zOf 换算
     rec.r[k] = Math.max(0.0006, cbuf[ci * ST + 3] / W * 0.95);
     rec.R[k] = Math.max(0.0009, cbuf[ci * ST + 4] / W * 0.95);
@@ -149,7 +167,7 @@ meta.types.forEach((name, ti) => {
 
 let cellScale = 2.5;
 function layoutCells() {
-  const zMid = zOf(ZSTEP) / 2;
+  const zMid = zOf(ZMAX) / 2;
   const d = new THREE.Object3D();
   for (const rec of typeRecs) {
     for (let k = 0; k < rec.r.length; k++) {
@@ -170,20 +188,21 @@ const planeGroup = new THREE.Group();
 root.add(planeGroup);
 const planeMats = [];
 function addPlane(url, zpx) {
-  const tex = texLoader.load(url);
+  const tex = texLoader.load(url + `?v=${V}`);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
   const geo = new THREE.PlaneGeometry(1, H / W);
   const m = new THREE.Mesh(geo, mat);
-  m.position.z = zOf(zpx) - zOf(ZSTEP) / 2;
+  m.userData.zpx = zpx;
+  m.position.x = -CX; m.position.y = -CY;
+  m.position.z = zOf(zpx) - zOf(ZMAX) / 2;
   planeGroup.add(m); planeMats.push(mat);
 }
-addPlane(DATA + TEX1, 0);
-addPlane(DATA + TEX2, ZSTEP);
+SLICES.forEach(s => { if (s.tex) addPlane(DATA + s.tex, s.zpx); });
 
 // ── 类型勾选 UI ──
 const tl = document.getElementById('typelist');
-tl.innerHTML = `<b>${IS_P29 ? '主导细胞类型（解卷积）' : '细胞类型（监督分型）'}</b>`;
+tl.innerHTML = `<b>${IS_SERIAL ? 'Seurat 聚类' : (IS_P29 ? '主导细胞类型（解卷积）' : '细胞类型（监督分型）')}</b>`;
 const boxes = [];
 typeRecs.forEach(rec => {
   const lab = document.createElement('label');
@@ -203,7 +222,7 @@ document.getElementById('zs').oninput = e => {
   zStretch = +e.target.value;
   document.getElementById('zsv').textContent = e.target.value;
   layoutCells();
-  planeGroup.children.forEach((m, i) => { m.position.z = zOf(i * ZSTEP) - zOf(ZSTEP) / 2; });
+  planeGroup.children.forEach(m => { m.position.z = zOf(m.userData.zpx || 0) - zOf(ZMAX) / 2; });
 };
 document.getElementById('hp').oninput = e => {
   document.getElementById('hpv').textContent = e.target.value;
