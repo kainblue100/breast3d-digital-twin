@@ -2,3 +2,9 @@ data/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+!docs/data/
+valis_in/
+valis_out/
+logs/
+runs_*.log
+results/cells3d.bin

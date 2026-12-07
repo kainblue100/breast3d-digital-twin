@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breast3D — 虚拟乳腺癌组织 · Xenium 细胞级重建</title>
+<style>
+  body { margin: 0; background: #e8e6e3; color: #333; font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  #ui { position: fixed; top: 12px; left: 12px; background: rgba(255,255,255,.88); padding: 12px 16px; border-radius: 10px; font-size: 13px; z-index: 10; box-shadow: 0 2px 10px rgba(0,0,0,.15); width: 265px; }
+  #ui label { display: block; margin: 6px 0 2px; }
+  #ui input[type=range] { width: 200px; }
+  #ui a { color: #2563eb; text-decoration: none; }
+  #hdr { position: fixed; top: 12px; right: 12px; background: rgba(255,255,255,.88); padding: 10px 14px; border-radius: 10px; font-size: 12.5px; z-index: 10; box-shadow: 0 2px 10px rgba(0,0,0,.15); text-align: right; line-height: 1.7; }
+  #info { position: fixed; bottom: 10px; left: 12px; font-size: 12px; color: #777; }
+  #typelist { max-height: 38vh; overflow-y: auto; margin-top: 6px; border-top: 1px solid #ddd; padding-top: 6px; }
+  #prog { font-size: 11.5px; color: #666; margin-top: 4px; min-height: 14px; }
+  .tbtn { font-size: 11px; color: #2563eb; cursor: pointer; margin-right: 10px; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="ui">
+  <b>Breast3D 虚拟乳腺癌组织</b><br>
+  <span style="font-size:11.5px;color:#666">Xenium 双连续切片 · VALIS 配准 · 细胞级 3D</span>
+  <div id="prog">加载中…</div>
+  <label>层间距拉伸 ×<span id="zsv">120</span></label>
+  <input id="zs" type="range" min="10" max="400" step="5" value="120">
+  <label>切片纹理不透明度 <span id="hpv">0.85</span></label>
+  <input id="hp" type="range" min="0" max="1" step="0.05" value="0.85">
+  <label>胞质不透明度 <span id="cyv">0.35</span></label>
+  <input id="cy" type="range" min="0" max="0.8" step="0.02" value="0.35">
+  <label>细胞尺寸放大 ×<span id="csv">2.5</span></label>
+  <input id="cs" type="range" min="1" max="10" step="0.5" value="2.5">
+  <label><input id="rot" type="checkbox" checked> 自动旋转</label>
+  <div style="margin-top:6px">
+    <span class="tbtn" id="allon">全选</span><span class="tbtn" id="alloff">全不选</span>
+  </div>
+  <div id="typelist"></div>
+</div>
+<div id="hdr">
+  <b>虚拟乳腺癌组织 · 细胞级 3D 重建</b><br>
+  <span id="ninfo"></span><br>
+  <a href="https://github.com/kainblue100/breast3d-digital-twin">GitHub 仓库</a>
+</div>
+<div id="info">拖动旋转 · 滚轮缩放 · 右键平移</div>
+<canvas id="c"></canvas>
+<script>
+  window.__errs = [];
+  addEventListener('error', e => __errs.push(String((e.error && e.error.stack) || e.message || e.error)));
+  addEventListener('unhandledrejection', e => __errs.push('rej: ' + String((e.reason && e.reason.stack) || e.reason)));
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const DATA = location.pathname.endsWith('breast.html') ? './breast/' : './data/';
+const prog = document.getElementById('prog');
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xe8e6e3);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.001, 20);
+camera.position.set(0.72, 0.5, 0.85);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+const dl = new THREE.DirectionalLight(0xffffff, 0.75);
+dl.position.set(2, 3, 4);
+scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xfff0f0, 0.3);
+dl2.position.set(-2, -1, -3);
+scene.add(dl2);
+
+const root = new THREE.Group();
+scene.add(root);
+
+// ── 载入 meta + 细胞 ──
+const meta = await (await fetch(DATA + 'cells3d.json')).json();
+const W = meta.slide_w, H = meta.slide_h, ZSTEP = meta.z_step_px;
+prog.textContent = '下载细胞数据…';
+const resp = await fetch(DATA + 'cells3d.bin.gz');
+// 有的服务器（vite/Pages）会对 .gz 自动 Content-Encoding: gzip，浏览器已解压；
+// 没有该头时自己用 DecompressionStream 解压
+const raw = (resp.headers.get('Content-Encoding') || '').includes('gzip')
+  ? await resp.arrayBuffer()
+  : await new Response(resp.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+const cbuf = new Float32Array(raw);
+const N = meta.n_cells, ST = 6;
+prog.textContent = '构建细胞实例…';
+document.getElementById('ninfo').textContent =
+  `${N.toLocaleString()} 细胞 · ${meta.types.length} 类 · 层距 5 µm`;
+
+let zStretch = 120;
+const zOf = zpx => (zpx / W) * zStretch;
+
+// 类型分组
+const byType = meta.types.map(() => []);
+for (let i = 0; i < N; i++) byType[cbuf[i * ST + 5] | 0].push(i);
+
+const cellGroup = new THREE.Group();
+root.add(cellGroup);
+const typeRecs = [];
+const nucGeo = new THREE.SphereGeometry(1, 7, 5);
+const cytGeo = new THREE.SphereGeometry(1, 6, 4);
+const dummy = new THREE.Object3D();
+
+meta.types.forEach((name, ti) => {
+  const idx = byType[ti];
+  if (!idx.length) return;
+  const col = new THREE.Color(meta.colors[name] || '#999999');
+  const nuc = new THREE.InstancedMesh(nucGeo, new THREE.MeshStandardMaterial({
+    color: col.clone().multiplyScalar(0.55), roughness: 0.35, metalness: 0.05 }), idx.length);
+  const cyt = new THREE.InstancedMesh(cytGeo, new THREE.MeshStandardMaterial({
+    color: col.clone().lerp(new THREE.Color(1, 1, 1), 0.25),
+    transparent: true, opacity: 0.35, roughness: 0.25, depthWrite: false }), idx.length);
+  const rec = { nuc, cyt, ti, name,
+    pos: new Float32Array(idx.length * 3), r: new Float32Array(idx.length), R: new Float32Array(idx.length) };
+  idx.forEach((ci, k) => {
+    rec.pos[k * 3]     = cbuf[ci * ST]     / W - 0.5;
+    rec.pos[k * 3 + 1] = cbuf[ci * ST + 1] / W - (H / W) / 2;
+    rec.pos[k * 3 + 2] = cbuf[ci * ST + 2]; // 原始 z（px），布局时经 zOf 换算
+    rec.r[k] = Math.max(0.0006, cbuf[ci * ST + 3] / W * 0.95);
+    rec.R[k] = Math.max(0.0009, cbuf[ci * ST + 4] / W * 0.95);
+  });
+  cellGroup.add(cyt); cellGroup.add(nuc);
+  typeRecs.push(rec);
+});
+
+let cellScale = 2.5;
+function layoutCells() {
+  const zMid = zOf(ZSTEP) / 2;
+  const d = new THREE.Object3D();
+  for (const rec of typeRecs) {
+    for (let k = 0; k < rec.r.length; k++) {
+      d.position.set(rec.pos[k * 3], rec.pos[k * 3 + 1], zOf(rec.pos[k * 3 + 2]) - zMid);
+      d.scale.setScalar(rec.r[k] * cellScale); d.updateMatrix();
+      rec.nuc.setMatrixAt(k, d.matrix);
+      d.scale.setScalar(rec.R[k] * cellScale); d.updateMatrix();
+      rec.cyt.setMatrixAt(k, d.matrix);
+    }
+    rec.nuc.instanceMatrix.needsUpdate = rec.cyt.instanceMatrix.needsUpdate = true;
+  }
+}
+layoutCells();
+
+// ── H&E 纹理双层 ──
+const texLoader = new THREE.TextureLoader();
+const planeGroup = new THREE.Group();
+root.add(planeGroup);
+const planeMats = [];
+function addPlane(url, zpx) {
+  const tex = texLoader.load(url);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  const geo = new THREE.PlaneGeometry(1, H / W);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.z = zOf(zpx) - zOf(ZSTEP) / 2;
+  planeGroup.add(m); planeMats.push(mat);
+}
+addPlane(DATA + 'he_rep1.jpg', 0);
+addPlane(DATA + 'he_rep2.jpg', ZSTEP);
+
+// ── 类型勾选 UI ──
+const tl = document.getElementById('typelist');
+tl.innerHTML = `<b>细胞类型</b>（监督分型）`;
+const boxes = [];
+typeRecs.forEach(rec => {
+  const lab = document.createElement('label');
+  lab.style.cssText = 'display:block; margin:3px 0 0; font-size:12px';
+  const css = meta.colors[rec.name] || '#999';
+  lab.innerHTML = `<input type="checkbox" checked> <span style="color:${css}">■</span> ${rec.name.replaceAll('_', ' ')}（${rec.r.length.toLocaleString()}）`;
+  const cb = lab.querySelector('input');
+  cb.onchange = e => { rec.nuc.visible = rec.cyt.visible = e.target.checked; };
+  boxes.push(cb);
+  tl.appendChild(lab);
+});
+document.getElementById('allon').onclick = () => boxes.forEach(b => { if (!b.checked) { b.checked = true; b.onchange({ target: b }); } });
+document.getElementById('alloff').onclick = () => boxes.forEach(b => { if (b.checked) { b.checked = false; b.onchange({ target: b }); } });
+
+// ── 控件 ──
+document.getElementById('zs').oninput = e => {
+  zStretch = +e.target.value;
+  document.getElementById('zsv').textContent = e.target.value;
+  layoutCells();
+  planeGroup.children.forEach((m, i) => { m.position.z = zOf(i * ZSTEP) - zOf(ZSTEP) / 2; });
+};
+document.getElementById('hp').oninput = e => {
+  document.getElementById('hpv').textContent = e.target.value;
+  planeMats.forEach(m => m.opacity = +e.target.value);
+};
+document.getElementById('cy').oninput = e => {
+  document.getElementById('cyv').textContent = e.target.value;
+  typeRecs.forEach(r => r.cyt.material.opacity = +e.target.value);
+};
+document.getElementById('cs').oninput = e => {
+  cellScale = +e.target.value;
+  document.getElementById('csv').textContent = e.target.value;
+  layoutCells();
+};
+
+prog.textContent = '';
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+function animate() {
+  requestAnimationFrame(animate);
+  if (document.getElementById('rot').checked) root.rotation.y += 0.004;
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+window.__app = { renderer, scene, camera, root, THREE, controls, typeRecs, meta };
+</script>
+</body>
+</html>
