@@ -1,0 +1,28 @@
+{
+ "rep": "rep2",
+ "n_cells": 118752,
+ "labels_mapped": 118752,
+ "in_bounds_ratio": 0.9424767582861763,
+ "cluster_counts": {
+  "B_Cells": 3792,
+  "CD4+_T_Cells": 5940,
+  "CD8+_T_Cells": 4948,
+  "DCIS_1": 7171,
+  "DCIS_2": 10024,
+  "Endothelial": 6699,
+  "IRF7+_DCs": 400,
+  "Invasive_Tumor": 15759,
+  "LAMP3+_DCs": 206,
+  "Macrophages_1": 8052,
+  "Macrophages_2": 1578,
+  "Mast_Cells": 161,
+  "Myoepi_ACTA2+": 6062,
+  "Myoepi_KRT15+": 2647,
+  "Perivascular-Like": 549,
+  "Prolif_Invasive_Tumor": 1851,
+  "Stromal": 38644,
+  "Stromal_&_T_Cell_Hybrid": 544,
+  "T_Cell_&_Tumor_Hybrid": 248,
+  "Unlabeled": 3477
+ }
+}
