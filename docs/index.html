@@ -43,8 +43,9 @@
   <div id="typelist"></div>
 </div>
 <div id="hdr">
-  <b>虚拟乳腺癌组织 · 细胞级 3D 重建</b><br>
+  <b>虚拟乳腺癌组织 · 3D 重建</b><br>
   <span id="ninfo"></span><br>
+  <a href="?case=xenium">Xenium 细胞级</a> · <a href="?case=p29">P29 Visium spot 级</a><br>
   <a href="https://github.com/kainblue100/breast3d-digital-twin">GitHub 仓库</a>
 </div>
 <div id="info">拖动旋转 · 滚轮缩放 · 右键平移</div>
@@ -58,7 +59,18 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const DATA = location.pathname.endsWith('breast.html') ? './breast/' : './data/';
+const CASE = new URLSearchParams(location.search).get('case') || 'xenium';
+const IS_P29 = CASE === 'p29';
+const LOCAL = location.pathname.endsWith('breast.html');
+const DATA = LOCAL ? (IS_P29 ? './p29/' : './breast/') : (IS_P29 ? './data/p29/' : './data/');
+const META_FILE = IS_P29 ? 'spots3d' : 'cells3d';
+const TEX1 = IS_P29 ? 'p29_rep1.jpg' : 'he_rep1.jpg';
+const TEX2 = IS_P29 ? 'p29_rep2.jpg' : 'he_rep2.jpg';
+// p29 meta 无配色表时用 tab20 风格兜底
+const PALETTE = ['#3b82f6', '#7e22ce', '#dc2626', '#16a34a', '#f59e0b', '#06b6d4', '#e879f9',
+  '#84cc16', '#fb7185', '#a855f7', '#0e7490', '#f97316', '#4ade80', '#fbbf24', '#60a5fa',
+  '#c084fc', '#f87171', '#0891b2', '#65a30d', '#9ca3af', '#d8b4fe', '#1d4ed8', '#be185d',
+  '#047857', '#b45309', '#334155', '#7c3aed', '#db2777'];
 const prog = document.getElementById('prog');
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
@@ -83,20 +95,21 @@ const root = new THREE.Group();
 scene.add(root);
 
 // ── 载入 meta + 细胞 ──
-const meta = await (await fetch(DATA + 'cells3d.json')).json();
+const meta = await (await fetch(DATA + META_FILE + '.json')).json();
 const W = meta.slide_w, H = meta.slide_h, ZSTEP = meta.z_step_px;
-prog.textContent = '下载细胞数据…';
-const resp = await fetch(DATA + 'cells3d.bin.gz');
+prog.textContent = '下载数据…';
+const resp = await fetch(DATA + META_FILE + '.bin.gz');
 // 有的服务器（vite/Pages）会对 .gz 自动 Content-Encoding: gzip，浏览器已解压；
 // 没有该头时自己用 DecompressionStream 解压
 const raw = (resp.headers.get('Content-Encoding') || '').includes('gzip')
   ? await resp.arrayBuffer()
   : await new Response(resp.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 const cbuf = new Float32Array(raw);
-const N = meta.n_cells, ST = 6;
-prog.textContent = '构建细胞实例…';
+const N = meta.n_cells || meta.n_spots, ST = 6;
+const colorOf = (name, ti) => (meta.colors && meta.colors[name]) || PALETTE[ti % PALETTE.length];
+prog.textContent = '构建实例…';
 document.getElementById('ninfo').textContent =
-  `${N.toLocaleString()} 细胞 · ${meta.types.length} 类 · 层距 5 µm`;
+  `${N.toLocaleString()} ${IS_P29 ? 'spots' : '细胞'} · ${meta.types.length} 类 · 层距 ${meta.z_um_assumed || 5} µm${IS_P29 ? ' · P29 Visium' : ''}`;
 
 let zStretch = 120;
 const zOf = zpx => (zpx / W) * zStretch;
@@ -115,7 +128,7 @@ const dummy = new THREE.Object3D();
 meta.types.forEach((name, ti) => {
   const idx = byType[ti];
   if (!idx.length) return;
-  const col = new THREE.Color(meta.colors[name] || '#999999');
+  const col = new THREE.Color(colorOf(name, ti));
   const nuc = new THREE.InstancedMesh(nucGeo, new THREE.MeshStandardMaterial({
     color: col.clone().multiplyScalar(0.55), roughness: 0.35, metalness: 0.05 }), idx.length);
   const cyt = new THREE.InstancedMesh(cytGeo, new THREE.MeshStandardMaterial({
@@ -165,17 +178,17 @@ function addPlane(url, zpx) {
   m.position.z = zOf(zpx) - zOf(ZSTEP) / 2;
   planeGroup.add(m); planeMats.push(mat);
 }
-addPlane(DATA + 'he_rep1.jpg', 0);
-addPlane(DATA + 'he_rep2.jpg', ZSTEP);
+addPlane(DATA + TEX1, 0);
+addPlane(DATA + TEX2, ZSTEP);
 
 // ── 类型勾选 UI ──
 const tl = document.getElementById('typelist');
-tl.innerHTML = `<b>细胞类型</b>（监督分型）`;
+tl.innerHTML = `<b>${IS_P29 ? '主导细胞类型（解卷积）' : '细胞类型（监督分型）'}</b>`;
 const boxes = [];
 typeRecs.forEach(rec => {
   const lab = document.createElement('label');
   lab.style.cssText = 'display:block; margin:3px 0 0; font-size:12px';
-  const css = meta.colors[rec.name] || '#999';
+  const css = colorOf(rec.name, rec.ti);
   lab.innerHTML = `<input type="checkbox" checked> <span style="color:${css}">■</span> ${rec.name.replaceAll('_', ' ')}（${rec.r.length.toLocaleString()}）`;
   const cb = lab.querySelector('input');
   cb.onchange = e => { rec.nuc.visible = rec.cyt.visible = e.target.checked; };
