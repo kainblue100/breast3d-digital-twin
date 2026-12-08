@@ -1,6 +1,6 @@
 {
  "coord_unit": "um",
- "n_cells": 588479,
+ "n_cells": 2468182,
  "types": [
   "Epithelial",
   "Immune",
@@ -8,7 +8,7 @@
   "Fibroblast",
   "Unlabeled"
  ],
- "title": "HT397B1 连续体积 · CODEX 真实细胞 (4 平面 ECC 配准)",
+ "title": "HT397B1 连续体积 · CODEX 真实细胞 + 层间补全 (4 真实平面 + 21 合成层)",
  "bbox": {
   "min": [
    1017.4891357421875,
@@ -63,6 +63,7 @@
  ],
  "source": "deepspatial_recon",
  "mesh_source": "he_lumen_segmentation",
+ "n_real": 588479,
  "colors": {
   "Epithelial": "#a855f7",
   "Immune": "#22c55e",
