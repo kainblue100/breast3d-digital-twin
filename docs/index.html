@@ -395,6 +395,11 @@ composer.setPixelRatio(renderer.getPixelRatio());
 let FLUO = false;
 function setFluo(on) {
   FLUO = on;
+  if (on) { // 以渲染器实际尺寸同步 composer，避免初始化时视口为 0 导致白屏
+    const s = new THREE.Vector2();
+    renderer.getSize(s);
+    if (s.x > 1 && s.y > 1) composer.setSize(s.x, s.y);
+  }
   scene.background.set(on ? 0x05050a : 0xe8e6e3);
   document.body.style.color = on ? '#ddd' : '#333';
   for (const rec of meshRecs) {
