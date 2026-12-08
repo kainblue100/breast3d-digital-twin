@@ -31,8 +31,8 @@
   <div id="prog">加载中…</div>
   <label>层间距拉伸 ×<span id="zsv">30</span></label>
   <input id="zs" type="range" min="5" max="400" step="5" value="30">
-  <label>切片纹理不透明度 <span id="hpv">0.85</span></label>
-  <input id="hp" type="range" min="0" max="1" step="0.05" value="0.85">
+  <label>切片纹理不透明度 <span id="hpv">0</span></label>
+  <input id="hp" type="range" min="0" max="1" step="0.05" value="0">
   <label>胞质不透明度 <span id="cyv">0.35</span></label>
   <input id="cy" type="range" min="0" max="0.8" step="0.02" value="0.35">
   <label>细胞尺寸放大 ×<span id="csv">3.5</span></label>
@@ -113,7 +113,7 @@ const root = new THREE.Group();
 scene.add(root);
 
 // ── 载入 meta + 细胞 ──
-const V = 'serial10';  // 部署版本号：更新数据时递增以击穿缓存
+const V = 'serial11';  // 部署版本号：更新数据时递增以击穿缓存
 const meta = await (await fetch(`${DATA}${META_FILE}.json?v=${V}`)).json();
 const IS_VOL = meta.coord_unit === 'um';   // DeepSpatial 连续体积模式
 // 坐标基准：vol 模式用 bbox（µm），老模式用 slide_w/h（px）
@@ -208,7 +208,7 @@ const planeMats = [];
 function addPlane(url, zpos) {
   const tex = texLoader.load(url + `?v=${V}`);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, side: THREE.DoubleSide });
   // vol 模式：切片图覆盖整个参考帧（slide_um），按 bbox 尺度换算并摆到参考帧中心
   const pw = IS_VOL && meta.slide_um ? meta.slide_um[0] / W : 1;
   const ph = IS_VOL && meta.slide_um ? meta.slide_um[1] / W : H / W;
@@ -232,8 +232,9 @@ SLICES.forEach(s => {
 // ── 血管 / 腺体管网 mesh（连续体积模式）──
 const meshRecs = [];
 const MESH_STYLE = {
-  vessels: { name: '血管网', color: '#b91c1c', opacity: 0.85 },
-  glands:  { name: '腺体/导管', color: '#059669', opacity: 0.30 },
+  tissue:  { name: '组织实体', color: '#e9b8c0', opacity: 0.30 },
+  vessels: { name: '血管网', color: '#b91c1c', opacity: 0.90 },
+  glands:  { name: '腺体/导管', color: '#059669', opacity: 0.40 },
 };
 async function loadMesh(key, info) {
   const st = MESH_STYLE[key] || { name: key, color: '#888888', opacity: 0.5 };
@@ -256,6 +257,7 @@ async function loadMesh(key, info) {
     depthWrite: st.opacity > 0.6,
   });
   const mesh = new THREE.Mesh(geo, mat);
+  if (key === 'tissue') { mesh.renderOrder = -1; mat.depthWrite = false; }
   root.add(mesh);
   const rec = { mesh, verts, posAttr, key };
   meshRecs.push(rec);

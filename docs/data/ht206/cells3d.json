@@ -47,15 +47,20 @@
   }
  ],
  "meshes": {
+  "tissue": {
+   "file": "mesh_tissue3d.bin.gz",
+   "verts": 113327,
+   "faces": 219480
+  },
   "vessels": {
    "file": "mesh_vessels3d.bin.gz",
-   "verts": 36270,
-   "faces": 69664
+   "verts": 32081,
+   "faces": 61480
   },
   "glands": {
    "file": "mesh_glands3d.bin.gz",
-   "verts": 5640,
-   "faces": 11276
+   "verts": 6438,
+   "faces": 12464
   }
  },
  "slide_um": [

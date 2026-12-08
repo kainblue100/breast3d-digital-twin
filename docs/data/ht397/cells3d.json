@@ -47,6 +47,11 @@
   }
  ],
  "meshes": {
+  "tissue": {
+   "file": "mesh_tissue3d.bin.gz",
+   "verts": 510434,
+   "faces": 1013682
+  },
   "vessels": {
    "file": "mesh_vessels3d.bin.gz",
    "verts": 519,
