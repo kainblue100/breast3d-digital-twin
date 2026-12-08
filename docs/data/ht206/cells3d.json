@@ -49,18 +49,19 @@
  "meshes": {
   "vessels": {
    "file": "mesh_vessels3d.bin.gz",
-   "verts": 161080,
-   "faces": 314662
+   "verts": 36270,
+   "faces": 69664
   },
   "glands": {
    "file": "mesh_glands3d.bin.gz",
-   "verts": 343615,
-   "faces": 677670
+   "verts": 5640,
+   "faces": 11276
   }
  },
- "source": "deepspatial_recon",
  "slide_um": [
   7849.384401693755,
   7758.901584383163
- ]
+ ],
+ "source": "deepspatial_recon",
+ "mesh_source": "he_lumen_segmentation"
 }
