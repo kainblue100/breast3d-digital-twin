@@ -333,7 +333,7 @@ if (IS_VOL && meta.meshes) {
 
 // ── 类型勾选 UI ──
 const tl = document.getElementById('typelist');
-tl.innerHTML = `<b>${IS_VOL ? '细胞类型（DeepSpatial 重建）' : IS_SERIAL ? 'Seurat 聚类' : (IS_P29 ? '主导细胞类型（解卷积）' : '细胞类型（监督分型）')}</b>`;
+tl.innerHTML = `<b>${CASE === 'ht397' ? '细胞类型（CODEX 真实细胞）' : IS_VOL ? '细胞类型（DeepSpatial 重建）' : IS_SERIAL ? 'Seurat 聚类' : (IS_P29 ? '主导细胞类型（解卷积）' : '细胞类型（监督分型）')}</b>`;
 const boxes = [];
 typeRecs.forEach(rec => {
   const lab = document.createElement('label');
