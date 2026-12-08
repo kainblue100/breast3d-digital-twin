@@ -56,6 +56,12 @@
    "file": "mesh_vessels3d.bin.gz",
    "verts": 519,
    "faces": 966
+  },
+  "microvessels": {
+   "file": "mesh_microvessels.bin.gz",
+   "verts": 1052604,
+   "faces": 1804464,
+   "source": "codex_cd31_endothelial_knn"
   }
  },
  "slide_um": [

@@ -118,7 +118,7 @@ const root = new THREE.Group();
 scene.add(root);
 
 // ── 载入 meta + 细胞 ──
-const V = 'serial13';  // 部署版本号：更新数据时递增以击穿缓存
+const V = 'serial14';  // 部署版本号：更新数据时递增以击穿缓存
 const meta = await (await fetch(`${DATA}${META_FILE}.json?v=${V}`)).json();
 const IS_VOL = meta.coord_unit === 'um';   // DeepSpatial 连续体积模式
 // 坐标基准：vol 模式用 bbox（µm），老模式用 slide_w/h（px）
@@ -267,7 +267,8 @@ SLICES.forEach(s => {
 const meshRecs = [];
 const MESH_STYLE = {
   tissue:  { name: '组织实体', color: '#e3a8b4', opacity: 0.42, rough: 0.3 },
-  vessels: { name: '血管网', color: '#c1121f', opacity: 0.96, emissive: 0.35 },
+  vessels: { name: '血管网(H&E)', color: '#c1121f', opacity: 0.96, emissive: 0.35 },
+  microvessels: { name: '微血管网(CODEX)', color: '#ff3b30', opacity: 0.7, emissive: 0.5, rough: 0.35 },
   glands:  { name: '腺体/导管', color: '#0a8a5f', opacity: 0.55, emissive: 0.12 },
 };
 async function loadMesh(key, info) {
@@ -409,9 +410,13 @@ function setFluo(on) {
       m.color.set(on ? 0x9fb2c8 : 0xe3a8b4);
       if (m.userData.sh) m.userData.sh.uniforms.uFresnel.value = on ? 1.7 : 0.12;
     } else if (rec.key === 'vessels') {
-      m.emissiveIntensity = on ? 1.8 : 0.35;
+      m.emissiveIntensity = on ? 1.2 : 0.35;
       m.color.set(on ? 0xff2a2a : 0xc1121f);
       m.emissive.set(on ? 0xff1a1a : 0xc1121f);
+    } else if (rec.key === 'microvessels') {
+      m.emissiveIntensity = on ? 1.2 : 0.5;   // 荧光模式主角：真实内皮微血管网
+      m.color.set(on ? 0xff4a3a : 0xff3b30);
+      m.emissive.set(on ? 0xff2020 : 0xff3b30);
     } else if (rec.key === 'glands') {
       m.emissiveIntensity = on ? 0.3 : 0.12;
     }
