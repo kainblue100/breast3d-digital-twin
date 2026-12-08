@@ -67,6 +67,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const CASE = new URLSearchParams(location.search).get('case') || 'xenium';
+const STRIDE = Math.max(1, parseInt(new URLSearchParams(location.search).get('stride') || '1'));  // 降采样: 低端设备可用 ?stride=3
 const LOCAL = location.pathname.endsWith('breast.html');
 const CASE_CFG = {
   xenium: { l: './breast/', r: './data/',      meta: 'cells3d', tex: ['he_rep1.jpg', 'he_rep2.jpg'], spot: false },
@@ -190,7 +191,8 @@ const dummy = new THREE.Object3D();
 const _euler = new THREE.Euler();
 
 meta.types.forEach((name, ti) => {
-  const idx = byType[ti];
+  let idx = byType[ti];
+  if (STRIDE > 1) idx = idx.filter((_, k) => k % STRIDE === 0);
   if (!idx.length) return;
   const col = new THREE.Color(colorOf(name, ti));
   const nuc = new THREE.InstancedMesh(nucGeo, new THREE.MeshStandardMaterial({
