@@ -48,7 +48,7 @@
 <div id="hdr">
   <b>虚拟乳腺癌组织 · 3D 数字孪生</b><br>
   <span id="ninfo"></span><br>
-  <a href="?case=xenium">Xenium 细胞级</a> · <a href="?case=p29">P29 Visium</a> · <a href="?case=ht206">HT206B1 连续体积</a> · <a href="?case=ht397">HT397B1 连续体积</a><br>
+  <a href="?case=xenium">Xenium 细胞级</a> · <a href="?case=p29">P29 Visium</a> · <a href="?case=ht206">HT206B1 连续体积</a> · <a href="?case=ht397">HT397B1 真实细胞</a> · <a href="?case=ht397ds">HT397B1 DeepSpatial 版</a><br>
   <a href="https://github.com/kainblue100/breast3d-digital-twin">GitHub 仓库</a>
 </div>
 <div id="info">拖动旋转 · 滚轮缩放 · 右键平移</div>
@@ -72,11 +72,12 @@ const CASE_CFG = {
   xenium: { l: './breast/', r: './data/',      meta: 'cells3d', tex: ['he_rep1.jpg', 'he_rep2.jpg'], spot: false },
   p29:    { l: './p29/',    r: './data/p29/', meta: 'spots3d', tex: ['p29_rep1.jpg', 'p29_rep2.jpg'], spot: true },
   ht206:  { l: './ht206/',  r: './data/ht206/', meta: 'cells3d', tex: null, spot: true },
-  ht397:  { l: './ht397/',  r: './data/ht397/', meta: 'cells3d', tex: null, spot: true },
+  ht397:  { l: './ht397/',  r: './data/ht397/', meta: 'cells3d_codex', tex: null, spot: true },
+  ht397ds: { l: './ht397/', r: './data/ht397/', meta: 'cells3d', tex: null, spot: true },
 };
 const CFG = CASE_CFG[CASE] || CASE_CFG.xenium;
 const IS_P29 = CASE === 'p29';
-const IS_SERIAL = CASE === 'ht206' || CASE === 'ht397';
+const IS_SERIAL = CASE === 'ht206' || CASE === 'ht397' || CASE === 'ht397ds';
 const IS_SPOT = CFG.spot;
 const DATA = LOCAL ? CFG.l : CFG.r;
 const META_FILE = CFG.meta;
@@ -118,7 +119,7 @@ const root = new THREE.Group();
 scene.add(root);
 
 // ── 载入 meta + 细胞 ──
-const V = 'serial14';  // 部署版本号：更新数据时递增以击穿缓存
+const V = 'serial15';  // 部署版本号：更新数据时递增以击穿缓存
 const meta = await (await fetch(`${DATA}${META_FILE}.json?v=${V}`)).json();
 const IS_VOL = meta.coord_unit === 'um';   // DeepSpatial 连续体积模式
 // 坐标基准：vol 模式用 bbox（µm），老模式用 slide_w/h（px）
