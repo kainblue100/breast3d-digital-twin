@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Breast3D — 虚拟乳腺癌组织 · Xenium 细胞级重建</title>
+<title>Breast3D — 虚拟乳腺癌组织 · 3D 数字孪生</title>
 <style>
   body { margin: 0; background: #e8e6e3; color: #333; font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
   #ui { position: fixed; top: 12px; left: 12px; background: rgba(255,255,255,.88); padding: 12px 16px; border-radius: 10px; font-size: 13px; z-index: 10; box-shadow: 0 2px 10px rgba(0,0,0,.15); width: 265px; }
@@ -12,7 +12,8 @@
   #ui a { color: #2563eb; text-decoration: none; }
   #hdr { position: fixed; top: 12px; right: 12px; background: rgba(255,255,255,.88); padding: 10px 14px; border-radius: 10px; font-size: 12.5px; z-index: 10; box-shadow: 0 2px 10px rgba(0,0,0,.15); text-align: right; line-height: 1.7; }
   #info { position: fixed; bottom: 10px; left: 12px; font-size: 12px; color: #777; }
-  #typelist { max-height: 38vh; overflow-y: auto; margin-top: 6px; border-top: 1px solid #ddd; padding-top: 6px; }
+  #typelist { max-height: 30vh; overflow-y: auto; margin-top: 6px; border-top: 1px solid #ddd; padding-top: 6px; }
+  #meshlist { margin-top: 6px; border-top: 1px solid #ddd; padding-top: 6px; }
   #prog { font-size: 11.5px; color: #666; margin-top: 4px; min-height: 14px; }
   .tbtn { font-size: 11px; color: #2563eb; cursor: pointer; margin-right: 10px; }
 </style>
@@ -26,26 +27,27 @@
 <body>
 <div id="ui">
   <b>Breast3D 虚拟乳腺癌组织</b><br>
-  <span style="font-size:11.5px;color:#666">Xenium 双连续切片 · VALIS 配准 · 细胞级 3D</span>
+  <span style="font-size:11.5px;color:#666">DeepSpatial 连续体积 · VALIS 配准 · 细胞级 3D</span>
   <div id="prog">加载中…</div>
-  <label>层间距拉伸 ×<span id="zsv">120</span></label>
-  <input id="zs" type="range" min="10" max="400" step="5" value="120">
+  <label>层间距拉伸 ×<span id="zsv">30</span></label>
+  <input id="zs" type="range" min="5" max="400" step="5" value="30">
   <label>切片纹理不透明度 <span id="hpv">0.85</span></label>
   <input id="hp" type="range" min="0" max="1" step="0.05" value="0.85">
   <label>胞质不透明度 <span id="cyv">0.35</span></label>
   <input id="cy" type="range" min="0" max="0.8" step="0.02" value="0.35">
-  <label>细胞尺寸放大 ×<span id="csv">2.5</span></label>
-  <input id="cs" type="range" min="1" max="10" step="0.5" value="2.5">
+  <label>细胞尺寸放大 ×<span id="csv">3.5</span></label>
+  <input id="cs" type="range" min="1" max="12" step="0.5" value="3.5">
   <label><input id="rot" type="checkbox" checked> 自动旋转</label>
   <div style="margin-top:6px">
     <span class="tbtn" id="allon">全选</span><span class="tbtn" id="alloff">全不选</span>
   </div>
   <div id="typelist"></div>
+  <div id="meshlist"></div>
 </div>
 <div id="hdr">
-  <b>虚拟乳腺癌组织 · 3D 重建</b><br>
+  <b>虚拟乳腺癌组织 · 3D 数字孪生</b><br>
   <span id="ninfo"></span><br>
-  <a href="?case=xenium">Xenium 细胞级</a> · <a href="?case=p29">P29 Visium</a> · <a href="?case=ht206">HT206B1 连续</a> · <a href="?case=ht397">HT397B1 连续</a><br>
+  <a href="?case=xenium">Xenium 细胞级</a> · <a href="?case=p29">P29 Visium</a> · <a href="?case=ht206">HT206B1 连续体积</a> · <a href="?case=ht397">HT397B1 连续体积</a><br>
   <a href="https://github.com/kainblue100/breast3d-digital-twin">GitHub 仓库</a>
 </div>
 <div id="info">拖动旋转 · 滚轮缩放 · 右键平移</div>
@@ -64,8 +66,8 @@ const LOCAL = location.pathname.endsWith('breast.html');
 const CASE_CFG = {
   xenium: { l: './breast/', r: './data/',      meta: 'cells3d', tex: ['he_rep1.jpg', 'he_rep2.jpg'], spot: false },
   p29:    { l: './p29/',    r: './data/p29/', meta: 'spots3d', tex: ['p29_rep1.jpg', 'p29_rep2.jpg'], spot: true },
-  ht206:  { l: './ht206/',  r: './data/ht206/', meta: 'spots3d', tex: null, spot: true },
-  ht397:  { l: './ht397/',  r: './data/ht397/', meta: 'spots3d', tex: null, spot: true },
+  ht206:  { l: './ht206/',  r: './data/ht206/', meta: 'cells3d', tex: null, spot: true },
+  ht397:  { l: './ht397/',  r: './data/ht397/', meta: 'cells3d', tex: null, spot: true },
 };
 const CFG = CASE_CFG[CASE] || CASE_CFG.xenium;
 const IS_P29 = CASE === 'p29';
@@ -75,14 +77,21 @@ const DATA = LOCAL ? CFG.l : CFG.r;
 const META_FILE = CFG.meta;
 const TEX1 = CFG.tex ? CFG.tex[0] : null;
 const TEX2 = CFG.tex ? CFG.tex[1] : null;
-// p29 meta 无配色表时用 tab20 风格兜底
+// 细胞类型固定配色（上皮红系 / 免疫蓝系 / 间质绿系 / 血管紫系）
+const TYPE_COLORS = {
+  Tumor_luminal: '#dc2626', Basal_myoepithelial: '#f97316', Proliferating: '#db2777',
+  Fibroblast: '#16a34a', Adipocyte: '#d6d3d1',
+  Endothelial: '#7c3aed', Pericyte: '#a855f7',
+  T_cell: '#2563eb', B_cell: '#06b6d4', Plasma: '#0e7490', NK: '#65a30d',
+  Myeloid: '#eab308', Mast: '#92400e', Unknown: '#9ca3af',
+};
 const PALETTE = ['#3b82f6', '#7e22ce', '#dc2626', '#16a34a', '#f59e0b', '#06b6d4', '#e879f9',
   '#84cc16', '#fb7185', '#a855f7', '#0e7490', '#f97316', '#4ade80', '#fbbf24', '#60a5fa',
   '#c084fc', '#f87171', '#0891b2', '#65a30d', '#9ca3af', '#d8b4fe', '#1d4ed8', '#be185d',
   '#047857', '#b45309', '#334155', '#7c3aed', '#db2777'];
 const prog = document.getElementById('prog');
 
-const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
@@ -104,12 +113,16 @@ const root = new THREE.Group();
 scene.add(root);
 
 // ── 载入 meta + 细胞 ──
-const V = 'serial3';  // 部署版本号：更新数据时递增以击穿缓存
+const V = 'serial8';  // 部署版本号：更新数据时递增以击穿缓存
 const meta = await (await fetch(`${DATA}${META_FILE}.json?v=${V}`)).json();
-const W = meta.slide_w, H = meta.slide_h, ZSTEP = meta.z_step_px;
-// 多层连续切片：每层一个 z 位置；老病例为两层（0 与 ZSTEP）
-const SLICES = meta.slices || [{ tex: TEX1, zpx: 0 }, { tex: TEX2, zpx: ZSTEP }];
-const ZMAX = Math.max(...SLICES.map(s => s.zpx), 1);
+const IS_VOL = meta.coord_unit === 'um';   // DeepSpatial 连续体积模式
+// 坐标基准：vol 模式用 bbox（µm），老模式用 slide_w/h（px）
+const W = IS_VOL ? (meta.bbox.max[0] - meta.bbox.min[0]) : meta.slide_w;
+const H = IS_VOL ? (meta.bbox.max[1] - meta.bbox.min[1]) : meta.slide_h;
+const ZMAX = IS_VOL ? (meta.bbox.max[2] - meta.bbox.min[2]) : (meta.z_step_px || 1);
+// 切片纹理：vol 模式 z_um；老模式 zpx
+const SLICES = IS_VOL ? (meta.slices || [])
+  : (meta.slices || [{ tex: TEX1, zpx: 0 }, { tex: TEX2, zpx: meta.z_step_px }]);
 prog.textContent = '下载数据…';
 const resp = await fetch(`${DATA}${META_FILE}.bin.gz?v=${V}`);
 // 有的服务器（vite/Pages）会对 .gz 自动 Content-Encoding: gzip，浏览器已解压；
@@ -119,15 +132,17 @@ const raw = (resp.headers.get('Content-Encoding') || '').includes('gzip')
   : await new Response(resp.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 const cbuf = new Float32Array(raw);
 const N = meta.n_cells || meta.n_spots, ST = 6;
-const colorOf = (name, ti) => (meta.colors && meta.colors[name]) || PALETTE[ti % PALETTE.length];
+const colorOf = (name, ti) => TYPE_COLORS[name] || (meta.colors && meta.colors[name]) || PALETTE[ti % PALETTE.length];
 prog.textContent = '构建实例…';
 document.getElementById('ninfo').textContent = meta.title ||
-  `${N.toLocaleString()} ${IS_SPOT ? 'spots' : '细胞'} · ${meta.types.length} 类 · 层距 ${meta.z_um_assumed || 5} µm${IS_P29 ? ' · P29 Visium' : ''}`;
+  `${N.toLocaleString()} ${IS_SPOT ? 'spots' : '细胞'} · ${meta.types.length} 类`;
 
 let zStretch = IS_SERIAL ? 30 : 120;
-// 连续切片：z 拉伸按「总厚度占画面比例」归一化（30 → 厚度 = 0.3 × 宽）
 if (IS_SERIAL) { document.getElementById('zs').value = 30; document.getElementById('zsv').textContent = 30; }
-const zOf = IS_SERIAL ? (zpx => (zpx / ZMAX) * zStretch / 100) : (zpx => (zpx / W) * zStretch);
+// z 归一化：vol 模式 z 已是 µm，直接按 ZMAX 归一
+const zOf = IS_VOL ? (z => (z / ZMAX) * zStretch / 100)
+  : IS_SERIAL ? (zpx => (zpx / ZMAX) * zStretch / 100)
+  : (zpx => (zpx / W) * zStretch);
 
 // 类型分组 + 数据坐标中心化（减质心，保证绕内容中心旋转）
 const byType = meta.types.map(() => []);
@@ -135,6 +150,8 @@ for (let i = 0; i < N; i++) byType[cbuf[i * ST + 5] | 0].push(i);
 let CX = 0, CY = 0;
 for (let i = 0; i < N; i++) { CX += cbuf[i * ST]; CY += cbuf[i * ST + 1]; }
 CX = CX / N / W - 0.5; CY = CY / N / W - (H / W) / 2;
+// vol 模式：x/y 平移到 bbox 原点等价（质心化已涵盖），z 从 bbox.min 起算
+const Z0 = IS_VOL ? meta.bbox.min[2] : 0;
 
 const cellGroup = new THREE.Group();
 root.add(cellGroup);
@@ -157,7 +174,7 @@ meta.types.forEach((name, ti) => {
   idx.forEach((ci, k) => {
     rec.pos[k * 3]     = cbuf[ci * ST]     / W - 0.5 - CX;
     rec.pos[k * 3 + 1] = cbuf[ci * ST + 1] / W - (H / W) / 2 - CY;
-    rec.pos[k * 3 + 2] = cbuf[ci * ST + 2]; // 原始 z（px），布局时经 zOf 换算
+    rec.pos[k * 3 + 2] = cbuf[ci * ST + 2] - Z0; // 原始 z（px 或 µm），布局时经 zOf 换算
     rec.r[k] = Math.max(0.0006, cbuf[ci * ST + 3] / W * 0.95);
     rec.R[k] = Math.max(0.0009, cbuf[ci * ST + 4] / W * 0.95);
   });
@@ -165,7 +182,8 @@ meta.types.forEach((name, ti) => {
   typeRecs.push(rec);
 });
 
-let cellScale = 2.5;
+let cellScale = IS_VOL ? 7 : 3.5;
+if (IS_VOL) { document.getElementById('cs').value = 7; document.getElementById('csv').textContent = 7; }
 function layoutCells() {
   const zMid = zOf(ZMAX) / 2;
   const d = new THREE.Object3D();
@@ -182,27 +200,90 @@ function layoutCells() {
 }
 layoutCells();
 
-// ── H&E 纹理双层 ──
+// ── H&E 纹理层 ──
 const texLoader = new THREE.TextureLoader();
 const planeGroup = new THREE.Group();
 root.add(planeGroup);
 const planeMats = [];
-function addPlane(url, zpx) {
+function addPlane(url, zpos) {
   const tex = texLoader.load(url + `?v=${V}`);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
-  const geo = new THREE.PlaneGeometry(1, H / W);
+  // vol 模式：切片图覆盖整个参考帧（slide_um），按 bbox 尺度换算并摆到参考帧中心
+  const pw = IS_VOL && meta.slide_um ? meta.slide_um[0] / W : 1;
+  const ph = IS_VOL && meta.slide_um ? meta.slide_um[1] / W : H / W;
+  const geo = new THREE.PlaneGeometry(pw, ph);
   const m = new THREE.Mesh(geo, mat);
-  m.userData.zpx = zpx;
-  m.position.x = -CX; m.position.y = -CY;
-  m.position.z = zOf(zpx) - zOf(ZMAX) / 2;
+  m.userData.zpos = zpos;
+  if (IS_VOL && meta.slide_um) {
+    m.position.x = meta.slide_um[0] / 2 / W - 0.5 - CX;
+    m.position.y = meta.slide_um[1] / 2 / W - (H / W) / 2 - CY;
+  } else {
+    m.position.x = -CX; m.position.y = -CY;
+  }
+  m.position.z = zOf(zpos) - zOf(ZMAX) / 2;
   planeGroup.add(m); planeMats.push(mat);
 }
-SLICES.forEach(s => { if (s.tex) addPlane(DATA + s.tex, s.zpx); });
+SLICES.forEach(s => {
+  const t = s.tex, zp = IS_VOL ? s.z_um : s.zpx;
+  if (t) addPlane(DATA + t, zp);
+});
+
+// ── 血管 / 腺体管网 mesh（连续体积模式）──
+const meshRecs = [];
+const MESH_STYLE = {
+  vessels: { name: '血管网', color: '#b91c1c', opacity: 0.85 },
+  glands:  { name: '腺体/导管', color: '#059669', opacity: 0.30 },
+};
+async function loadMesh(key, info) {
+  const st = MESH_STYLE[key] || { name: key, color: '#888888', opacity: 0.5 };
+  prog.textContent = `加载${st.name}管网…`;
+  const r = await fetch(`${DATA}${info.file}?v=${V}`);
+  const buf = (r.headers.get('Content-Encoding') || '').includes('gzip')
+    ? await r.arrayBuffer()
+    : await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const hd = new Uint32Array(buf, 0, 2);
+  const nv = hd[0], nf = hd[1];
+  const verts = new Float32Array(buf, 8, nv * 3);      // µm 原始坐标（保留用于 z 重排）
+  const faces = new Uint32Array(buf, 8 + nv * 12, nf * 3);
+  const geo = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(new Float32Array(nv * 3), 3);
+  geo.setAttribute('position', posAttr);
+  geo.setIndex(new THREE.BufferAttribute(faces, 1));
+  const mat = new THREE.MeshStandardMaterial({
+    color: st.color, transparent: true, opacity: st.opacity,
+    roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide,
+    depthWrite: st.opacity > 0.6,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  root.add(mesh);
+  const rec = { mesh, verts, posAttr, key };
+  meshRecs.push(rec);
+  return rec;
+}
+function layoutMeshes() {
+  const zMid = zOf(ZMAX) / 2;
+  for (const rec of meshRecs) {
+    const v = rec.verts, p = rec.posAttr.array;
+    for (let i = 0; i < v.length; i += 3) {
+      p[i]     = v[i]     / W - 0.5 - CX;
+      p[i + 1] = v[i + 1] / W - (H / W) / 2 - CY;
+      p[i + 2] = zOf(v[i + 2] - Z0) - zMid;
+    }
+    rec.posAttr.needsUpdate = true;
+    rec.mesh.geometry.computeVertexNormals();
+  }
+}
+if (IS_VOL && meta.meshes) {
+  for (const [key, info] of Object.entries(meta.meshes)) {
+    try { await loadMesh(key, info); } catch (e) { __errs.push('mesh ' + key + ': ' + e); }
+  }
+  layoutMeshes();
+}
 
 // ── 类型勾选 UI ──
 const tl = document.getElementById('typelist');
-tl.innerHTML = `<b>${IS_SERIAL ? 'Seurat 聚类' : (IS_P29 ? '主导细胞类型（解卷积）' : '细胞类型（监督分型）')}</b>`;
+tl.innerHTML = `<b>${IS_VOL ? '细胞类型（DeepSpatial 重建）' : IS_SERIAL ? 'Seurat 聚类' : (IS_P29 ? '主导细胞类型（解卷积）' : '细胞类型（监督分型）')}</b>`;
 const boxes = [];
 typeRecs.forEach(rec => {
   const lab = document.createElement('label');
@@ -217,12 +298,27 @@ typeRecs.forEach(rec => {
 document.getElementById('allon').onclick = () => boxes.forEach(b => { if (!b.checked) { b.checked = true; b.onchange({ target: b }); } });
 document.getElementById('alloff').onclick = () => boxes.forEach(b => { if (b.checked) { b.checked = false; b.onchange({ target: b }); } });
 
+// ── 管网勾选 UI ──
+const ml = document.getElementById('meshlist');
+if (meshRecs.length) {
+  ml.innerHTML = '<b>解剖结构（管网重建）</b>';
+  meshRecs.forEach(rec => {
+    const st = MESH_STYLE[rec.key] || { name: rec.key, color: '#888' };
+    const lab = document.createElement('label');
+    lab.style.cssText = 'display:block; margin:3px 0 0; font-size:12px';
+    lab.innerHTML = `<input type="checkbox" checked> <span style="color:${st.color}">■</span> ${st.name}`;
+    lab.querySelector('input').onchange = e => { rec.mesh.visible = e.target.checked; };
+    ml.appendChild(lab);
+  });
+}
+
 // ── 控件 ──
 document.getElementById('zs').oninput = e => {
   zStretch = +e.target.value;
   document.getElementById('zsv').textContent = e.target.value;
   layoutCells();
-  planeGroup.children.forEach(m => { m.position.z = zOf(m.userData.zpx || 0) - zOf(ZMAX) / 2; });
+  layoutMeshes();
+  planeGroup.children.forEach(m => { m.position.z = zOf(m.userData.zpos || 0) - zOf(ZMAX) / 2; });
 };
 document.getElementById('hp').oninput = e => {
   document.getElementById('hpv').textContent = e.target.value;
@@ -251,7 +347,7 @@ function animate() {
   renderer.render(scene, camera);
 }
 animate();
-window.__app = { renderer, scene, camera, root, THREE, controls, typeRecs, meta };
+window.__app = { renderer, scene, camera, root, THREE, controls, typeRecs, meta, meshRecs };
 </script>
 </body>
 </html>

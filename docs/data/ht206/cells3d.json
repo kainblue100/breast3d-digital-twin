@@ -1,0 +1,66 @@
+{
+ "coord_unit": "um",
+ "n_cells": 125545,
+ "types": [
+  "Adipocyte",
+  "B_cell",
+  "Basal_myoepithelial",
+  "Endothelial",
+  "Fibroblast",
+  "Mast",
+  "Myeloid",
+  "Pericyte",
+  "Plasma",
+  "Proliferating",
+  "T_cell",
+  "Tumor_luminal"
+ ],
+ "title": "HT206B1 连续体积 · DeepSpatial 重建",
+ "bbox": {
+  "min": [
+   331.3064880371094,
+   1349.350341796875,
+   2.6976866138284095e-05
+  ],
+  "max": [
+   6847.81005859375,
+   7034.9892578125,
+   29.999588012695312
+  ]
+ },
+ "slices": [
+  {
+   "tex": "sec_0.jpg",
+   "z_um": 0
+  },
+  {
+   "tex": "sec_1.jpg",
+   "z_um": 10
+  },
+  {
+   "tex": "sec_2.jpg",
+   "z_um": 20
+  },
+  {
+   "tex": "sec_3.jpg",
+   "z_um": 30
+  }
+ ],
+ "meshes": {
+  "vessels": {
+   "file": "mesh_vessels3d.bin.gz",
+   "verts": 161080,
+   "faces": 314662
+  },
+  "glands": {
+   "file": "mesh_glands3d.bin.gz",
+   "verts": 343615,
+   "faces": 677670
+  }
+ },
+ "source": "deepspatial_recon",
+ "slide_um": [
+  7849.384401693755,
+  7758.901584383163
+ ]
+}
