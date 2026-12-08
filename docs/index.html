@@ -33,8 +33,8 @@
   <input id="zs" type="range" min="5" max="400" step="5" value="30">
   <label>切片纹理不透明度 <span id="hpv">0</span></label>
   <input id="hp" type="range" min="0" max="1" step="0.05" value="0">
-  <label>胞质不透明度 <span id="cyv">0.35</span></label>
-  <input id="cy" type="range" min="0" max="0.8" step="0.02" value="0.35">
+  <label>胞质不透明度 <span id="cyv">0.28</span></label>
+  <input id="cy" type="range" min="0" max="0.8" step="0.02" value="0.28">
   <label>细胞尺寸放大 ×<span id="csv">3.5</span></label>
   <input id="cs" type="range" min="1" max="12" step="0.5" value="3.5">
   <label><input id="rot" type="checkbox" checked> 自动旋转</label>
@@ -113,7 +113,7 @@ const root = new THREE.Group();
 scene.add(root);
 
 // ── 载入 meta + 细胞 ──
-const V = 'serial11';  // 部署版本号：更新数据时递增以击穿缓存
+const V = 'serial12';  // 部署版本号：更新数据时递增以击穿缓存
 const meta = await (await fetch(`${DATA}${META_FILE}.json?v=${V}`)).json();
 const IS_VOL = meta.coord_unit === 'um';   // DeepSpatial 连续体积模式
 // 坐标基准：vol 模式用 bbox（µm），老模式用 slide_w/h（px）
@@ -156,9 +156,32 @@ const Z0 = IS_VOL ? meta.bbox.min[2] : 0;
 const cellGroup = new THREE.Group();
 root.add(cellGroup);
 const typeRecs = [];
-const nucGeo = new THREE.SphereGeometry(1, 7, 5);
-const cytGeo = new THREE.SphereGeometry(1, 6, 4);
+// 有机形态几何体：球面加低频噪声位移，模拟细胞膜/核的不规则轮廓
+function makeOrganicGeo(detail, amp, seed) {
+  const g = new THREE.SphereGeometry(1, detail, Math.max(4, detail - 2));
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const n = Math.sin(x * 2.7 + seed) * Math.cos(y * 3.1 + seed * 1.7)
+            + 0.6 * Math.sin(y * 4.3 + z * 2.9 + seed * 2.3)
+            + 0.4 * Math.sin(z * 5.1 + x * 3.7 + seed * 0.9);
+    const s = 1 + amp * n / 2;
+    p.setXYZ(i, x * s, y * s, z * s);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const nucGeo = makeOrganicGeo(8, 0.06, 1.3);
+const cytGeo = makeOrganicGeo(9, 0.14, 4.1);
+// 类型特异形态（椭球纵横比）：成纤维梭形、内皮扁长、上皮微柱形、脂肪浑圆
+const TYPE_ASPECT = {
+  Fibroblast: [0.55, 0.55, 2.3], Endothelial: [0.65, 0.65, 1.8], Pericyte: [0.7, 0.7, 1.5],
+  Tumor_luminal: [0.9, 0.9, 1.2], Basal_myoepithelial: [0.85, 0.85, 1.25],
+  Proliferating: [0.9, 0.9, 1.1], Adipocyte: [1.0, 1.0, 0.92], Myeloid: [0.9, 0.9, 1.05],
+};
+function hashRand(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 const dummy = new THREE.Object3D();
+const _euler = new THREE.Euler();
 
 meta.types.forEach((name, ti) => {
   const idx = byType[ti];
@@ -168,8 +191,8 @@ meta.types.forEach((name, ti) => {
     color: col.clone().multiplyScalar(0.55), roughness: 0.35, metalness: 0.05 }), idx.length);
   const cyt = new THREE.InstancedMesh(cytGeo, new THREE.MeshStandardMaterial({
     color: col.clone().lerp(new THREE.Color(1, 1, 1), 0.25),
-    transparent: true, opacity: 0.35, roughness: 0.25, depthWrite: false }), idx.length);
-  const rec = { nuc, cyt, ti, name,
+    transparent: true, opacity: 0.28, roughness: 0.15, metalness: 0.1, depthWrite: false }), idx.length);
+  const rec = { nuc, cyt, ti, name, asp: TYPE_ASPECT[name] || [1, 1, 1],
     pos: new Float32Array(idx.length * 3), r: new Float32Array(idx.length), R: new Float32Array(idx.length) };
   idx.forEach((ci, k) => {
     rec.pos[k * 3]     = cbuf[ci * ST]     / W - 0.5 - CX;
@@ -188,11 +211,17 @@ function layoutCells() {
   const zMid = zOf(ZMAX) / 2;
   const d = new THREE.Object3D();
   for (const rec of typeRecs) {
+    const a = rec.asp;
     for (let k = 0; k < rec.r.length; k++) {
       d.position.set(rec.pos[k * 3], rec.pos[k * 3 + 1], zOf(rec.pos[k * 3 + 2]) - zMid);
-      d.scale.setScalar(rec.r[k] * cellScale); d.updateMatrix();
+      // 每个细胞固定一个伪随机朝向，形态各异
+      _euler.set(hashRand(k * 3 + rec.ti * 131) * 6.283, hashRand(k * 3 + 1 + rec.ti * 131) * 6.283, hashRand(k * 3 + 2 + rec.ti * 131) * 6.283);
+      d.quaternion.setFromEuler(_euler);
+      d.scale.set(rec.r[k] * cellScale * a[0], rec.r[k] * cellScale * a[1], rec.r[k] * cellScale * a[2]);
+      d.updateMatrix();
       rec.nuc.setMatrixAt(k, d.matrix);
-      d.scale.setScalar(rec.R[k] * cellScale); d.updateMatrix();
+      d.scale.set(rec.R[k] * cellScale * a[0], rec.R[k] * cellScale * a[1], rec.R[k] * cellScale * a[2]);
+      d.updateMatrix();
       rec.cyt.setMatrixAt(k, d.matrix);
     }
     rec.nuc.instanceMatrix.needsUpdate = rec.cyt.instanceMatrix.needsUpdate = true;
@@ -232,9 +261,9 @@ SLICES.forEach(s => {
 // ── 血管 / 腺体管网 mesh（连续体积模式）──
 const meshRecs = [];
 const MESH_STYLE = {
-  tissue:  { name: '组织实体', color: '#e9b8c0', opacity: 0.30 },
-  vessels: { name: '血管网', color: '#b91c1c', opacity: 0.90 },
-  glands:  { name: '腺体/导管', color: '#059669', opacity: 0.40 },
+  tissue:  { name: '组织实体', color: '#e3a8b4', opacity: 0.42, rough: 0.3 },
+  vessels: { name: '血管网', color: '#c1121f', opacity: 0.96, emissive: 0.35 },
+  glands:  { name: '腺体/导管', color: '#0a8a5f', opacity: 0.55, emissive: 0.12 },
 };
 async function loadMesh(key, info) {
   const st = MESH_STYLE[key] || { name: key, color: '#888888', opacity: 0.5 };
@@ -253,9 +282,10 @@ async function loadMesh(key, info) {
   geo.setIndex(new THREE.BufferAttribute(faces, 1));
   const mat = new THREE.MeshStandardMaterial({
     color: st.color, transparent: true, opacity: st.opacity,
-    roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide,
+    roughness: st.rough ?? 0.45, metalness: 0.05, side: THREE.DoubleSide,
     depthWrite: st.opacity > 0.6,
   });
+  if (st.emissive) { mat.emissive = new THREE.Color(st.color); mat.emissiveIntensity = st.emissive; }
   const mesh = new THREE.Mesh(geo, mat);
   if (key === 'tissue') { mesh.renderOrder = -1; mat.depthWrite = false; }
   root.add(mesh);
