@@ -1,0 +1,74 @@
+{
+ "coord_unit": "um",
+ "n_cells": 654350,
+ "types": [
+  "Epithelial",
+  "Immune",
+  "Endothelial",
+  "Fibroblast",
+  "Unlabeled"
+ ],
+ "title": "HT397B1 连续体积 · CODEX 真实细胞 (4 平面 ECC 配准)",
+ "bbox": {
+  "min": [
+   1017.4891357421875,
+   1418.373779296875,
+   0.0021263861563056707
+  ],
+  "max": [
+   6932.9345703125,
+   6786.3056640625,
+   599.9990844726562
+  ]
+ },
+ "slices": [
+  {
+   "tex": "sec_0.jpg",
+   "z_um": 0
+  },
+  {
+   "tex": "sec_1.jpg",
+   "z_um": 200
+  },
+  {
+   "tex": "sec_2.jpg",
+   "z_um": 400
+  },
+  {
+   "tex": "sec_3.jpg",
+   "z_um": 600
+  }
+ ],
+ "meshes": {
+  "tissue": {
+   "file": "mesh_tissue3d.bin.gz",
+   "verts": 510434,
+   "faces": 1013682
+  },
+  "vessels": {
+   "file": "mesh_vessels3d.bin.gz",
+   "verts": 519,
+   "faces": 966
+  },
+  "microvessels": {
+   "file": "mesh_microvessels.bin.gz",
+   "verts": 1052604,
+   "faces": 1804464,
+   "source": "codex_cd31_endothelial_knn"
+  }
+ },
+ "slide_um": [
+  7803.314452895429,
+  8523.294619512644
+ ],
+ "source": "deepspatial_recon",
+ "mesh_source": "he_lumen_segmentation",
+ "colors": {
+  "Epithelial": "#a855f7",
+  "Immune": "#22c55e",
+  "Endothelial": "#ef4444",
+  "Fibroblast": "#eab308",
+  "Unlabeled": "#9ca3af"
+ },
+ "bin": "cells3d_codex.bin.gz"
+}
