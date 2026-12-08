@@ -38,6 +38,7 @@
   <label>细胞尺寸放大 ×<span id="csv">3.5</span></label>
   <input id="cs" type="range" min="1" max="12" step="0.5" value="3.5">
   <label><input id="rot" type="checkbox" checked> 自动旋转</label>
+  <label><input id="fluo" type="checkbox"> 荧光模式（透明化成像风）</label>
   <div style="margin-top:6px">
     <span class="tbtn" id="allon">全选</span><span class="tbtn" id="alloff">全不选</span>
   </div>
@@ -60,6 +61,10 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const CASE = new URLSearchParams(location.search).get('case') || 'xenium';
 const LOCAL = location.pathname.endsWith('breast.html');
@@ -113,7 +118,7 @@ const root = new THREE.Group();
 scene.add(root);
 
 // ── 载入 meta + 细胞 ──
-const V = 'serial12';  // 部署版本号：更新数据时递增以击穿缓存
+const V = 'serial13';  // 部署版本号：更新数据时递增以击穿缓存
 const meta = await (await fetch(`${DATA}${META_FILE}.json?v=${V}`)).json();
 const IS_VOL = meta.coord_unit === 'um';   // DeepSpatial 连续体积模式
 // 坐标基准：vol 模式用 bbox（µm），老模式用 slide_w/h（px）
@@ -286,6 +291,17 @@ async function loadMesh(key, info) {
     depthWrite: st.opacity > 0.6,
   });
   if (st.emissive) { mat.emissive = new THREE.Color(st.color); mat.emissiveIntensity = st.emissive; }
+  // 组织体：菲涅尔边缘辉光（荧光模式下玻璃质感）
+  if (key === 'tissue') {
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uFresnel = { value: 0.12 };
+      mat.userData.sh = sh;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+         float fres = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);
+         totalEmissiveRadiance += vec3(0.72, 0.84, 1.0) * fres * uFresnel;`);
+    };
+  }
   const mesh = new THREE.Mesh(geo, mat);
   if (key === 'tissue') { mesh.renderOrder = -1; mat.depthWrite = false; }
   root.add(mesh);
@@ -367,19 +383,68 @@ document.getElementById('cs').oninput = e => {
 };
 
 prog.textContent = '';
+
+// ── 荧光模式：暗背景 + 玻璃组织 + 血管荧光 + 辉光 ──
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.65, 0.35, 0.45);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+composer.setSize(innerWidth, innerHeight);
+composer.setPixelRatio(renderer.getPixelRatio());
+let FLUO = false;
+function setFluo(on) {
+  FLUO = on;
+  scene.background.set(on ? 0x05050a : 0xe8e6e3);
+  document.body.style.color = on ? '#ddd' : '#333';
+  for (const rec of meshRecs) {
+    const m = rec.mesh.material;
+    if (rec.key === 'tissue') {
+      m.opacity = on ? 0.22 : 0.42;
+      m.color.set(on ? 0x9fb2c8 : 0xe3a8b4);
+      if (m.userData.sh) m.userData.sh.uniforms.uFresnel.value = on ? 1.7 : 0.12;
+    } else if (rec.key === 'vessels') {
+      m.emissiveIntensity = on ? 1.8 : 0.35;
+      m.color.set(on ? 0xff2a2a : 0xc1121f);
+      m.emissive.set(on ? 0xff1a1a : 0xc1121f);
+    } else if (rec.key === 'glands') {
+      m.emissiveIntensity = on ? 0.3 : 0.12;
+    }
+  }
+  typeRecs.forEach(r => {
+    const nm = r.nuc.material;
+    if (on) {
+      if (r.origNucColor === undefined) r.origNucColor = nm.color.getHex();
+      nm.color.set(0x4d6a94);          // 荧光模式：细胞核统一暗蓝（自发荧光风）
+      nm.emissive.set(0x14263f);
+      nm.emissiveIntensity = 0.8;
+    } else {
+      if (r.origNucColor !== undefined) nm.color.set(r.origNucColor);
+      nm.emissive.set(0x000000);
+      nm.emissiveIntensity = 1;
+    }
+    r.cyt.material.opacity = on ? 0.03 : +document.getElementById('cy').value;
+    nm.transparent = on;
+    nm.opacity = on ? 0.08 : 1.0;
+  });
+  planeMats.forEach(m => { if (on) m.opacity = 0; else m.opacity = +document.getElementById('hp').value; });
+}
+document.getElementById('fluo').onchange = e => setFluo(e.target.checked);
+
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
 });
 function animate() {
   requestAnimationFrame(animate);
   if (document.getElementById('rot').checked) root.rotation.y += 0.004;
   controls.update();
-  renderer.render(scene, camera);
+  if (FLUO) composer.render(); else renderer.render(scene, camera);
 }
 animate();
-window.__app = { renderer, scene, camera, root, THREE, controls, typeRecs, meta, meshRecs };
+window.__app = { renderer, scene, camera, root, THREE, controls, typeRecs, meta, meshRecs, composer, bloom, setFluo };
 </script>
 </body>
 </html>
