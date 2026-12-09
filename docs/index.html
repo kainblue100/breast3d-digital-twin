@@ -120,7 +120,7 @@ const root = new THREE.Group();
 scene.add(root);
 
 // ── 载入 meta + 细胞 ──
-const V = 'serial15';  // 部署版本号：更新数据时递增以击穿缓存
+const V = 'serial16';  // 部署版本号：更新数据时递增以击穿缓存
 const meta = await (await fetch(`${DATA}${META_FILE}.json?v=${V}`)).json();
 const IS_VOL = meta.coord_unit === 'um';   // DeepSpatial 连续体积模式
 // 坐标基准：vol 模式用 bbox（µm），老模式用 slide_w/h（px）
